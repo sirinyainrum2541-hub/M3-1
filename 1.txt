@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>โปรแกรมสั่งงานและห้องแชท</title>
+<style>
+  body {
+    font-family: "Sarabun", sans-serif;
+    background-color: #f1f5f9;
+    margin: 0; padding: 20px;
+  }
+  h1 { text-align: center; color: #1d4ed8; }
+  .container {
+    max-width: 900px;
+    margin: auto;
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    padding: 20px;
+  }
+  input, select {
+    width: 100%; padding: 8px;
+    margin-top: 6px; border: 1px solid #cbd5e1;
+    border-radius: 6px;
+  }
+  button {
+    background: #2563eb; color: white; border: none;
+    padding: 10px 15px; border-radius: 6px; cursor: pointer;
+  }
+  button:hover { background: #1e40af; }
+  table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+  th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: center; }
+  th { background: #f8fafc; }
+  /* ห้องแชท */
+  #chatSection {
+    display: none;
+    margin-top: 25px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #f9fafb;
+    padding: 15px;
+  }
+  .chat-box {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 10px;
+    background: #fff;
+    height: 220px;
+    overflow-y: auto;
+  }
+  .chat-input {
+    display: flex; gap: 10px; margin-top: 10px;
+  }
+  .chat-input input {
+    flex: 1; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1;
+  }
+  .msg { margin: 5px 0; }
+  .teacher { color: #1e40af; font-weight: bold; }
+  .student { color: #16a34a; font-weight: bold; }
+  .btn-row {
+    text-align: center;
+    margin-top: 25px;
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>📚 โปรแกรมสั่งงาน + ห้องแชท + แชร์ได้</h1>
+
+  <h3>เพิ่มข้อมูลงาน</h3>
+  <form id="form">
+    <label>ชื่องาน:</label>
+    <input type="text" id="title" required>
+
+    <label>แนบไฟล์งาน:</label>
+    <input type="file" id="fileInput">
+
+    <label>วันที่สั่ง:</label>
+    <input type="date" id="dateStart" required>
+
+    <label>วันที่ส่ง:</label>
+    <input type="date" id="dateEnd" required>
+
+    <label>ห้องที่สั่ง:</label>
+    <select id="room" required>
+      <option value="">-- เลือกห้อง --</option>
+      <option>ม.1/1</option>
+      <option>ม.1/2</option>
+      <option>ม.1/3</option>
+      <option>ม.2/1</option>
+      <option>ม.3/1</option>
+    </select>
+
+    <button type="submit">บันทึกงาน</button>
+  </form>
+
+  <h3>📋 รายการงานทั้งหมด</h3>
+  <table id="table">
+    <thead>
+      <tr>
+        <th>ลำดับ</th>
+        <th>ชื่องาน</th>
+        <th>วันที่สั่ง</th>
+        <th>วันที่ส่ง</th>
+        <th>ห้อง</th>
+        <th>ไฟล์</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <!-- ปุ่มเปิด/ปิดห้องแชท และแชร์ -->
+  <div class="btn-row">
+    <button id="toggleChat">💬 เปิดห้องแชท</button>
+    <button id="shareBtn">📤 แชร์หน้านี้</button>
+  </div>
+
+  <!-- ห้องแชท -->
+  <div id="chatSection">
+    <h3>💬 ห้องแชทระหว่างครูกับนักเรียน</h3>
+    <div class="chat-box" id="chatBox"></div>
+
+    <div class="chat-input">
+      <select id="sender">
+        <option value="teacher">ครู</option>
+        <option value="student">นักเรียน</option>
+      </select>
+      <input type="text" id="chatText" placeholder="พิมพ์ข้อความ...">
+      <button onclick="sendMessage()">ส่ง</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const form = document.getElementById("form");
+  const tableBody = document.querySelector("#table tbody");
+  const chatBox = document.getElementById("chatBox");
+  const chatSection = document.getElementById("chatSection");
+  const toggleChatBtn = document.getElementById("toggleChat");
+  const shareBtn = document.getElementById("shareBtn");
+
+  let assignments = JSON.parse(localStorage.getItem("assignments") || "[]");
+  let chats = JSON.parse(localStorage.getItem("chats") || "[]");
+
+  function renderAssignments() {
+    tableBody.innerHTML = "";
+    assignments.forEach((a, i) => {
+      const row = document.createElement("tr");
+      const fileLink = a.fileName ? `<a href="${a.fileURL}" target="_blank">${a.fileName}</a>` : "-";
+      row.innerHTML = `
+        <td>${i + 1}</td>
+        <td>${a.title}</td>
+        <td>${a.dateStart}</td>
+        <td>${a.dateEnd}</td>
+        <td>${a.room}</td>
+        <td>${fileLink}</td>
+      `;
+      tableBody.appendChild(row);
+    });
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const fileInput = document.getElementById("fileInput");
+    let fileName = "", fileURL = "";
+    if (fileInput.files.length > 0) {
+      fileName = fileInput.files[0].name;
+      fileURL = URL.createObjectURL(fileInput.files[0]);
+    }
+    const newAssign = {
+      title: document.getElementById("title").value,
+      dateStart: document.getElementById("dateStart").value,
+      dateEnd: document.getElementById("dateEnd").value,
+      room: document.getElementById("room").value,
+      fileName,
+      fileURL
+    };
+    assignments.push(newAssign);
+    localStorage.setItem("assignments", JSON.stringify(assignments));
+    form.reset();
+    renderAssignments();
+  });
+
+  function renderChat() {
+    chatBox.innerHTML = "";
+    chats.forEach(msg => {
+      const div = document.createElement("div");
+      div.classList.add("msg");
+      div.innerHTML = `<span class="${msg.role}">${msg.role === "teacher" ? "ครู" : "นักเรียน"}:</span> ${msg.text}`;
+      chatBox.appendChild(div);
+    });
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  function sendMessage() {
+    const sender = document.getElementById("sender").value;
+    const text = document.getElementById("chatText").value.trim();
+    if (text) {
+      chats.push({ role: sender, text });
+      localStorage.setItem("chats", JSON.stringify(chats));
+      document.getElementById("chatText").value = "";
+      renderChat();
+    }
+  }
+
+  toggleChatBtn.addEventListener("click", () => {
+    if (chatSection.style.display === "none") {
+      chatSection.style.display = "block";
+      toggleChatBtn.textContent = "❌ ปิดห้องแชท";
+    } else {
+      chatSection.style.display = "none";
+      toggleChatBtn.textContent = "💬 เปิดห้องแชท";
+    }
+  });
+
+  // ปุ่มแชร์
+  shareBtn.addEventListener("click", async () => {
+    const shareData = {
+      title: "โปรแกรมสั่งงานในห้องเรียน",
+      text: "มารับชมและส่งงานในเว็บนี้ได้เลยค่ะ 👩‍🏫",
+      url: window.location.href
+    };
+    if (navigator.share) {
+      await navigator.share(shareData);
+    } else {
+      navigator.clipboard.writeText(window.location.href);
+      alert("คัดลอกลิงก์หน้านี้แล้วค่ะ 📋");
+    }
+  });
+
+  renderAssignments();
+  renderChat();
+</script>
+</body>
+</html>
